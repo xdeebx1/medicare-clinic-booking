@@ -28,6 +28,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sgu.medicare.data.Api
+import kotlinx.coroutines.launch
 import com.sgu.medicare.R
 import com.sgu.medicare.ui.AuthViewModel
 import com.sgu.medicare.ui.theme.Brand
@@ -40,13 +42,14 @@ fun LoginScreen(vm: AuthViewModel, onRegister: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
-    var doctorMode by remember { mutableStateOf(false) }
     var showServer by remember { mutableStateOf(false) }
     var showForgot by remember { mutableStateOf(false) }
+    var probe by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var serverText by remember(state.serverUrl) { mutableStateOf(state.serverUrl) }
 
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().verticalScroll(rememberScrollState())) {
 
         // Curved green header; the form card overlaps its bottom edge, like the mockup.
         Box(
@@ -66,7 +69,7 @@ fun LoginScreen(vm: AuthViewModel, onRegister: () -> Unit) {
                     ThemeToggle(vm)
                 }
                 Column {
-                    Text(if (doctorMode) "دخول الدكتور" else "أهلاً بيك تاني", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("أهلاً بيك تاني", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.height(2.dp))
                     Text("سجّل دخولك وكل مواعيدك مستنياك.", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
                 }
@@ -139,25 +142,17 @@ fun LoginScreen(vm: AuthViewModel, onRegister: () -> Unit) {
                 ) {
                     Text("نسخة تجريبية بدون سيرفر", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Brand)
                     Text("ادخل على أي شاشة بضغطة. البيانات جوّه التطبيق وبتترجع لأصلها لما تقفله.", fontSize = 12.sp, color = Ink2, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("مريض" to "ahmed@example.com", "دكتور" to "salma@medicare.test", "أدمن" to "admin@medicare.test").forEach { (label, mail) ->
-                            Button(onClick = { vm.login(mail, "demo") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(46.dp)) { Text(label, fontWeight = FontWeight.ExtraBold) }
+                    // Two rows of two: four buttons in one row were too narrow and clipped their labels.
+                    listOf(listOf("مريض" to "ahmed@example.com", "أدمن" to "admin@medicare.test")).forEach { pair ->
+                        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { (label, mail) ->
+                                Button(onClick = { vm.login(mail, "demo") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(46.dp)) { Text(label, fontWeight = FontWeight.ExtraBold, maxLines = 1) }
+                            }
                         }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outline)
-                Text("أو", color = Ink2, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 14.dp))
-                HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outline)
-            }
-            Spacer(Modifier.height(14.dp))
-            OutlinedButton(
-                onClick = { doctorMode = !doctorMode },
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text(if (doctorMode) "رجوع لدخول المريض" else "دخول كدكتور", color = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) }
             Spacer(Modifier.height(16.dp))
             Row {
                 Text("ماعندكش حساب؟ ", color = Ink2, fontSize = 13.sp)
@@ -188,6 +183,12 @@ fun LoginScreen(vm: AuthViewModel, onRegister: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { scope.launch { probe = "بنجرّب..."; probe = Api.probe(serverText.trim()) } },
+                shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("اختبار الاتصال", fontWeight = FontWeight.Bold) }
+            probe?.let { Text("\u200E" + it, fontSize = 12.sp, color = Ink2, modifier = Modifier.padding(top = 8.dp)) }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { showServer = false }, shape = RoundedCornerShape(20.dp), modifier = Modifier.weight(1f).height(52.dp)) { Text("إلغاء", fontWeight = FontWeight.Bold) }

@@ -19,3 +19,7 @@ services:
         value: "1"                # so the rate limiter sees each real client, not Render's proxy
       - key: DEMO_PASSWORD
         sync: false               # YOU type this in the Render dashboard, at least 10 characters, never 123456
+      - key: CORS_ORIGIN
+        sync: false               # the website's exact address(es), comma separated, e.g. https://medicare-clinic.vercel.app (no trailing slash)
+      - key: ADMIN_PASSWORD
+        sync: false               # password of the admin account, typed only in the dashboard

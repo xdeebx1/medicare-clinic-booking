@@ -1,0 +1,12 @@
+{
+  "name": "medicare-clinic-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MediCare clinic dashboard (doctor, secretary, admin). Static site, no dependencies. Calls the MediCare API.",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node serve.mjs"
+  }
+}

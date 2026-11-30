@@ -77,6 +77,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { store.saveTheme(next) }
     }
 
+    /** The user changed their name in the profile: the header greeting follows at once. */
+    fun renamed(name: String) { state = state.copy(name = name); viewModelScope.launch { store.saveName(name) } }
+
     fun finishOnboarding() { state = state.copy(onboarded = true); viewModelScope.launch { store.saveOnboarded() } }
 
     fun clearError() { state = state.copy(error = null) }

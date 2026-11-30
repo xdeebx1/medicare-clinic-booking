@@ -35,7 +35,7 @@ const reg = async (name) => (await call('POST', '/api/auth/register', { body: { 
 await start({ REG_LIMIT: '1000' });
 const patient = await login('ahmed@example.com');
 const doctorTok = await login('salma@medicare.test');
-const admin = await login('admin@medicare.test');
+const admin = await login('dyba8561@gmail.com');
 const docs = (await call('GET', '/api/doctors')).data;
 const docId = docs[0].id;
 // first future date with slots
@@ -86,7 +86,10 @@ for (const d of docs) { const r = await call('POST', '/api/appointments', { toke
 check('one patient cannot be booked with two doctors at the same time', sameTime.filter((x) => x === 201).length <= 1, `statuses=${sameTime}`);
 
 // ---- 5. complete a visit that has not happened yet
-const myAppt = (await call('GET', '/api/appointments', { token: doctorTok })).data?.find?.((a) => a.status === 'booked');
+// Bookings now start as 'pending'. The doctor confirms one first, then tries to complete it before it started.
+const futurePending = (await call('GET', '/api/appointments', { token: doctorTok })).data?.find?.((a) => a.status === 'pending' && new Date(a.starts_at.replace(' ', 'T')) > new Date());
+if (futurePending) await call('PATCH', `/api/appointments/${futurePending.id}/confirm`, { token: doctorTok });
+const myAppt = futurePending;
 if (myAppt) { const c = await call('PATCH', `/api/appointments/${myAppt.id}/complete`, { token: doctorTok }); check('doctor cannot complete a future visit', c.status !== 200, `status=${c.status}`); }
 else check('doctor cannot complete a future visit (no booked appt to test)', true);
 
@@ -117,9 +120,9 @@ db.close();
 // ---- 9. IDOR and mass assignment
 const a = await login('ahmed@example.com'); const b = (await reg('victim')).token;
 const bk = await call('POST', '/api/appointments', { token: b, body: { doctor_id: docId, starts_at: S[S.length - 1], patient_id: 1, status: 'completed', id: 9999 } });
-check('mass assignment: patient_id/status/id in booking body ignored', bk.status === 201 && bk.data.status === 'booked' && bk.data.id !== 9999 && bk.data.patient_id !== 1, JSON.stringify(bk.data).slice(0, 120));
+check('mass assignment: patient_id/status/id in booking body ignored', bk.status === 201 && bk.data.status === 'pending' && bk.data.id !== 9999 && bk.data.patient_id !== 1, JSON.stringify(bk.data).slice(0, 120));
 check("IDOR: other patient cannot cancel victim's booking", (await call('PATCH', `/api/appointments/${bk.data.id}/cancel`, { token: a })).status === 403);
-check("IDOR: admin account cannot cancel patient booking", (await call('PATCH', `/api/appointments/${bk.data.id}/cancel`, { token: await login('admin@medicare.test') })).status === 403);
+check("IDOR: admin account cannot cancel patient booking", (await call('PATCH', `/api/appointments/${bk.data.id}/cancel`, { token: await login('dyba8561@gmail.com') })).status === 403);
 check("IDOR: other patient cannot review", (await call('POST', `/api/appointments/${bk.data.id}/review`, { token: a, body: { rating: 5 } })).status === 403);
 check('patient cannot call complete', (await call('PATCH', `/api/appointments/${bk.data.id}/complete`, { token: b })).status === 403);
 check('patient list never shows others', (await call('GET', '/api/appointments', { token: a })).data.every((x) => x.patient_id !== bk.data.patient_id));
@@ -139,7 +142,7 @@ const e1 = await call('GET', '/api/nope/../../etc/passwd'); const e2 = await cal
 check('errors do not leak stack traces or paths', !/at \w+|node_modules|\/downloads|server\.js|SQLITE/i.test(e1.text + e2.text));
 check('login error identical for unknown email vs wrong password', (await call('POST', '/api/auth/login', { body: { email: 'no@no.test', password: 'password123' } })).text === (await call('POST', '/api/auth/login', { body: { email: 'ahmed@example.com', password: 'password123' } })).text);
 check('X-Powered-By not exposed', !(await call('GET', '/api/health')).headers.get('x-powered-by'));
-check('TRACE/PUT/DELETE not routed', [(await call('PUT', '/api/me')).status, (await call('DELETE', '/api/appointments/1')).status].every((s) => s === 404));
+check('TRACE/PUT/DELETE not routed', [(await call('PUT', '/api/doctors/1')).status, (await call('DELETE', '/api/appointments/1')).status].every((s) => s === 404));
 // ---- 12. slow clients
 const slow = await rawSocket('POST /api/auth/login HTTP/1.1\r\nHost: x\r\nContent-Length: 50\r\n\r\n{"em');
 check('server still alive after a stalled request body', await alive());

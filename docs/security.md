@@ -13,7 +13,7 @@ What is protected, where it is done in code, and which test proves it (`npm test
 | SQL injection | every query is a prepared statement with bound values; ids in URLs match `\d+` only | everywhere |
 | Input validation | types, lengths and formats checked before use; bad input is a 400, never a 500 | `isString`, `isId`, route bodies |
 | Body size | 100 KB limit, 413 beyond it | `readBody` |
-| CORS | off unless `CORS_ORIGIN` is set; never `*` | `json()` |
+| CORS | off unless `CORS_ORIGIN` is set; it is a comma-separated list of exact origins (the website); never `*`; other origins get no header and preflight is refused | `corsFor()`, `tests/cors-test.mjs` |
 | Headers | `no-store`, `nosniff`, `DENY` framing, no referrer | `json()` |
 | Privacy | public reviews show the patient's first name only | reviews route |
 | Android traffic | release builds allow HTTPS only (plus the emulator alias); debug builds allow http for the LAN dev server | `res/xml/network_security_config.xml`, `src/debug/...` |

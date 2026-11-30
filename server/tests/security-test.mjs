@@ -91,8 +91,8 @@ try {
   const eve = evil.body.token;
   const bob = (await raw('POST', '/api/auth/register', { body: { full_name: 'Bob', email: 'bob@test.com', password: 'password2' } })).body.token;
   const salma = await login('salma@medicare.test');
-  const karim = await login('karim@medicare.test');
-  const admin = await login('admin@medicare.test');
+  const karim = await login('hany@medicare.test');
+  const admin = await login('dyba8561@gmail.com');
   const doctors = (await raw('GET', '/api/doctors')).body;
   const salmaDoc = doctors.find((d) => d.name.includes('سلمى'));
   const slots = await nextWorkday(salmaDoc.id);

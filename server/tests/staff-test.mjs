@@ -15,7 +15,7 @@ const call = async (method, path, body, token) => {
 };
 const login = async (e) => (await call('POST', '/api/auth/login', { email: e, password: '123456' })).data.token;
 try {
-  const admin = await login('admin@medicare.test'), doc = await login('salma@medicare.test'), pat = await login('ahmed@example.com');
+  const admin = await login('dyba8561@gmail.com'), doc = await login('salma@medicare.test'), pat = await login('ahmed@example.com');
   const c = { name: 'عيادة الشفاء', address: '3 شارع البحر', city: 'مطروح', phone: '046-123456' };
   check('admin adds a clinic', (await call('POST', '/api/admin/clinics', c, admin)).status === 201);
   check('new clinic is listed', (await call('GET', '/api/clinics')).data.some((x) => x.name === 'عيادة الشفاء'));

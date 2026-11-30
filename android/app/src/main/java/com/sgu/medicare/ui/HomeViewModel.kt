@@ -37,7 +37,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     var state by mutableStateOf(HomeUiState())
         private set
 
-    init { refresh() }
+    // The first load is started by HomeScreen once the saved server address is known (see HomeScreen).
+    private var loadJob: kotlinx.coroutines.Job? = null
 
     /** The user answered the permission prompt (or already had allowed it). */
     fun onPermission(granted: Boolean) {
@@ -57,7 +58,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh(query: String = state.query) {
         state = state.copy(loading = true, error = null)
-        viewModelScope.launch {
+        // A newer request replaces the older one, so a slow failure from the OLD address can never overwrite a good result.
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             val clinics = Api.call { Api.service.clinics(query.ifBlank { null }) }
             val doctors = Api.call { Api.service.doctors(query.ifBlank { null }) }
             state = when {

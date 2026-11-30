@@ -5,7 +5,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.sgu.medicare.ui.screens.ProfileDialog
+import com.sgu.medicare.ui.screens.ProfileScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -13,7 +13,7 @@ import androidx.navigation.compose.rememberNavController
 import com.sgu.medicare.ui.screens.DoctorScreen
 import com.sgu.medicare.ui.screens.AppointmentsScreen
 import com.sgu.medicare.ui.screens.AdminScreen
-import com.sgu.medicare.ui.screens.DoctorDashboardScreen
+import com.sgu.medicare.ui.screens.StaffUseWebScreen
 import com.sgu.medicare.ui.screens.HomeScreen
 import com.sgu.medicare.ui.screens.LoginScreen
 import com.sgu.medicare.ui.screens.RegisterScreen
@@ -39,24 +39,23 @@ fun MediCareApp(
     }
     val state = auth.state
 
-    if (state.signedIn && state.role == "doctor") { DoctorDashboardScreen(auth); return }
-    if (state.signedIn && state.role == "admin") { AdminScreen(auth); return }
+    if (state.signedIn && (state.role == "doctor" || state.role == "secretary")) { com.sgu.medicare.ui.screens.StaffUseWebScreen(auth); return }
+        if (state.signedIn && state.role == "admin") { AdminScreen(auth); return }
 
     if (state.signedIn) {
         val nav = rememberNavController()
         val backStack by nav.currentBackStackEntryAsState()
         val route = backStack?.destination?.route
-        var showProfile by rememberSaveable { mutableStateOf(false) }
         Scaffold(
             bottomBar = {
-                if (route == "home" || route == "appointments") {
+                if (route == "home" || route == "appointments" || route == "profile") {
                     BottomNav(
-                        selected = if (route == "appointments") Tab.Appointments else Tab.Home,
+                        selected = when (route) { "appointments" -> Tab.Appointments; "profile" -> Tab.Profile; else -> Tab.Home },
                         onSelect = { tab ->
                             when (tab) {
                                 Tab.Home -> if (route != "home") nav.navigate("home") { popUpTo("home") { inclusive = true } }
                                 Tab.Appointments -> if (route != "appointments") nav.navigate("appointments")
-                                Tab.Profile -> showProfile = true
+                                Tab.Profile -> if (route != "profile") nav.navigate("profile")
                             }
                         },
                     )
@@ -68,13 +67,14 @@ fun MediCareApp(
                     HomeScreen(auth = auth, home = home, onOpenDoctor = { id -> nav.navigate("doctor/$id") })
                 }
                 composable("appointments") { AppointmentsScreen(onBack = { nav.popBackStack() }) }
+                composable("profile") { ProfileScreen(auth, onPrescriptions = { nav.navigate("prescriptions") }) }
+                composable("prescriptions") { com.sgu.medicare.ui.screens.PrescriptionsScreen(onBack = { nav.popBackStack() }) }
                 composable("doctor/{id}") { entry ->
                     val id = entry.arguments?.getString("id")?.toIntOrNull() ?: 0
                     DoctorScreen(doctorId = id, onBack = { nav.popBackStack() })
                 }
             }
         }
-        if (showProfile) ProfileDialog(auth) { showProfile = false }
         return
     }
 

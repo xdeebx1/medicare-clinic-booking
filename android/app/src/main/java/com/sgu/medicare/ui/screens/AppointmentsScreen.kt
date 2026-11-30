@@ -1,5 +1,6 @@
 package com.sgu.medicare.ui.screens
 
+import com.sgu.medicare.data.Notice
 import com.sgu.medicare.ui.doctorPhoto
 import com.sgu.medicare.ui.SquarePhoto
 import com.sgu.medicare.ui.Pill
@@ -42,6 +43,8 @@ import kotlinx.coroutines.launch
  * the app only hides buttons that cannot work and shows the server's message otherwise.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+private val LIVE = setOf("pending", "booked", "cancel_requested", "arrived", "in_consultation")
+
 @Composable
 fun AppointmentsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -55,7 +58,9 @@ fun AppointmentsScreen(onBack: () -> Unit) {
 
     suspend fun token() = "Bearer " + SessionStore(context).token.first().orEmpty()
 
+    var notices by remember { mutableStateOf<List<Notice>>(emptyList()) }
     LaunchedEffect(reload) {
+        (Api.call { Api.service.notices(token()) } as? ApiResult.Ok)?.let { notices = it.value.filter { n -> !n.isRead } }
         loading = true
         when (val r = Api.call { Api.service.myAppointments(token()) }) {
             is ApiResult.Ok -> items = r.value
@@ -65,7 +70,8 @@ fun AppointmentsScreen(onBack: () -> Unit) {
     }
 
     var tab by remember { mutableIntStateOf(0) }
-    val shown = items.filter { if (tab == 0) it.status == "booked" else it.status != "booked" }
+    // "Upcoming" = everything still alive (waiting, confirmed, cancel requested); "Previous" = finished, cancelled or rejected.
+    val shown = items.filter { if (tab == 0) it.status in LIVE else it.status !in LIVE }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -81,6 +87,10 @@ fun AppointmentsScreen(onBack: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) { Text(label, color = if (sel) Color.White else Ink2, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) }
             }
+        }
+        if (notices.isNotEmpty()) Column(Modifier.padding(horizontal = 20.dp).padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            notices.take(3).forEach { Text(it.text, color = Brand, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            Text("تمام، شفت", color = Brand, fontSize = 12.sp, modifier = Modifier.clickable { scope.launch { Api.call { Api.service.readNotices(token()) }; notices = emptyList() } })
         }
         message?.let {
             Text(it, color = Brand, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(20.dp, 10.dp))
@@ -108,20 +118,18 @@ fun AppointmentsScreen(onBack: () -> Unit) {
                                 Text(month, color = Brand, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             }
                             Spacer(Modifier.width(10.dp))
-                            SquarePhoto(doctorPhoto(a.doctorName), 52, 14)
+                            com.sgu.medicare.ui.DoctorAvatar(a.doctorName, 52, 14, a.doctorId)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(doctorTitle(a.doctorName), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                                 Text("${a.specialty.orEmpty()} · ${a.clinicName.orEmpty()}", color = Ink2, fontSize = 11.5.sp)
                                 Text("🕒 ${timeLabel(a.startsAt)}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
-                            when (a.status) {
-                                "booked" -> Pill("مؤكد", MaterialTheme.colorScheme.primaryContainer, Brand)
-                                "completed" -> Pill("خلصت", MaterialTheme.colorScheme.surfaceVariant, Ink2)
-                                else -> Pill("ملغي", MaterialTheme.colorScheme.surfaceVariant, Ink2)
-                            }
+                            com.sgu.medicare.ui.StatusPill(a.status)
                         }
-                        if (a.status == "booked") TextButton(onClick = { cancelling = a }) { Text("إلغاء الحجز", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+                        if (a.status == "pending") Text("بانتظار موافقة الدكتور أو سكرتارية العيادة", color = Ink2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                        if (a.status == "cancel_requested") Text("بعتّ طلب إلغاء، بانتظار موافقة العيادة", color = Ink2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                        if (a.status == "pending" || a.status == "booked") TextButton(onClick = { cancelling = a }) { Text(if (a.status == "pending") "إلغاء الطلب" else "طلب إلغاء الحجز", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
                         if (a.status == "completed") TextButton(onClick = { reviewing = a }) { Text("قيّم الزيارة", color = Brand, fontWeight = FontWeight.Bold) }
                     }
                 }
@@ -130,7 +138,10 @@ fun AppointmentsScreen(onBack: () -> Unit) {
     }
     cancelling?.let { a ->
         Scrim(onTap = { cancelling = null }) {
-            Text("إلغاء الحجز؟", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Text(if (a.status == "pending") "إلغاء الطلب؟" else "إرسال طلب إلغاء؟", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            if (a.status == "booked") Text("الحجز ده مؤكد، فالعيادة هي اللي بتوافق على إلغائه.", color = Ink2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp))
+            if (a.status == "arrived") Text("العيادة سجّلت وصولك، هتدخل للدكتور بالدور.", color = Ink2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp))
+            if (a.status == "in_consultation") Text("أنت عند الدكتور دلوقتي.", color = Ink2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(8.dp))
             Text("${doctorTitle(a.doctorName)} · ${dayMonth(a.startsAt).let { "${it.first} ${it.second}" }} · ${timeLabel(a.startsAt)}", color = Ink2, fontSize = 13.5.sp)
             Spacer(Modifier.height(18.dp))
@@ -141,7 +152,7 @@ fun AppointmentsScreen(onBack: () -> Unit) {
                         cancelling = null
                         scope.launch {
                             when (val r = Api.call { Api.service.cancel(token(), a.id) }) {
-                                is ApiResult.Ok -> message = "تم إلغاء الحجز"
+                                is ApiResult.Ok -> message = if (r.value.status == "cancel_requested") "اتبعت طلب الإلغاء للعيادة" else "تم إلغاء الطلب"
                                 is ApiResult.Failed -> message = r.message
                             }
                             reload++
@@ -149,7 +160,7 @@ fun AppointmentsScreen(onBack: () -> Unit) {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1.4f).height(52.dp),
-                ) { Text("إلغاء الحجز", fontWeight = FontWeight.ExtraBold) }
+                ) { Text(if (a.status == "pending") "إلغاء الطلب" else "إرسال الطلب", fontWeight = FontWeight.ExtraBold) }
             }
         }
     }
@@ -157,7 +168,7 @@ fun AppointmentsScreen(onBack: () -> Unit) {
         var rating by remember { mutableIntStateOf(5) }
         var comment by remember { mutableStateOf("") }
         Scrim(onTap = { reviewing = null }) {
-            com.sgu.medicare.ui.CircleImage(com.sgu.medicare.ui.doctorPhoto(a.doctorName), 64)
+            com.sgu.medicare.ui.DoctorAvatar(a.doctorName, 64, 32, a.doctorId)
             Spacer(Modifier.height(8.dp))
             Text("قيّم ${doctorTitle(a.doctorName)}", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
             Text(listOfNotNull(a.clinicName, dayMonth(a.startsAt).let { "${it.first} ${it.second}" }).joinToString(" · "), color = Ink2, fontSize = 12.5.sp)

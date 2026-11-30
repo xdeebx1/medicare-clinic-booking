@@ -27,9 +27,11 @@ import com.sgu.medicare.data.Slot
 import com.sgu.medicare.ui.theme.Brand
 import com.sgu.medicare.ui.theme.BrandDark
 import com.sgu.medicare.ui.theme.Ink2
+import com.sgu.medicare.ui.Pill
 import java.time.LocalDate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -61,7 +63,7 @@ fun DoctorScreen(doctorId: Int, onBack: () -> Unit) {
     LaunchedEffect(doctorId, date, reload) {
         error = null
         (Api.call { Api.service.reviews(doctorId) } as? ApiResult.Ok)?.let { reviews = it.value }
-        if (doctor == null) when (val r = Api.call { Api.service.doctors(null, null).first { it.id == doctorId } }) {
+        if (doctor == null) when (val r = Api.call { Api.service.doctor(doctorId) }) {
             is ApiResult.Ok -> doctor = r.value
             is ApiResult.Failed -> error = r.message
         }
@@ -75,14 +77,21 @@ fun DoctorScreen(doctorId: Int, onBack: () -> Unit) {
     var selected by remember { mutableStateOf<Slot?>(null) }
     LaunchedEffect(date) { selected = null }
     val bg = MaterialTheme.colorScheme.background
+    // The booking bar floats over the page, so the page keeps exactly its height free at the bottom: nothing hides behind it.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var barHeight by remember { mutableStateOf(0.dp) }
 
     Box(Modifier.fillMaxSize().background(bg)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().padding(bottom = barHeight).verticalScroll(rememberScrollState())) {
             // Big photo header with the name over a dark scrim.
             Box(Modifier.fillMaxWidth().height(300.dp)) {
+                val remotePhoto = com.sgu.medicare.ui.rememberDoctorPhoto(doctorId)
                 val photo = doctorPhoto(doctor?.name)
-                if (photo != null) androidx.compose.foundation.Image(painterResource(photo), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = androidx.compose.ui.Alignment.TopCenter)
-                else Box(Modifier.fillMaxSize().background(BrushHolder.vertical))
+                if (remotePhoto != null) androidx.compose.foundation.Image(remotePhoto, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = androidx.compose.ui.Alignment.TopCenter)
+                else if (photo != null) androidx.compose.foundation.Image(painterResource(photo), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = androidx.compose.ui.Alignment.TopCenter)
+                else Box(Modifier.fillMaxSize().background(BrushHolder.vertical), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Text(doctor?.name.orEmpty().replace("د.", "").trim().take(1), color = Color.White.copy(alpha = .35f), fontSize = 120.sp, fontWeight = FontWeight.ExtraBold)
+                }
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC062A24)))))
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
                     GlassButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Color.White) }
@@ -107,7 +116,7 @@ fun DoctorScreen(doctorId: Int, onBack: () -> Unit) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 ) {
                     Row(Modifier.padding(vertical = 16.dp).fillMaxWidth()) {
-                        Stat("${dr.fee}", "جنيه الكشف", Modifier.weight(1f))
+                        Stat("${dr.payable}", if (dr.discountPercent > 0) "بعد خصم ${dr.discountPercent}% (كان ${dr.fee})" else "جنيه الكشف", Modifier.weight(1f))
                         VerticalDivider(Modifier.height(36.dp), color = MaterialTheme.colorScheme.outline)
                         Stat(reviews?.takeIf { it.count > 0 }?.average?.let { "%.1f".format(it) } ?: "جديد", "التقييم", Modifier.weight(1f))
                         VerticalDivider(Modifier.height(36.dp), color = MaterialTheme.colorScheme.outline)
@@ -119,6 +128,41 @@ fun DoctorScreen(doctorId: Int, onBack: () -> Unit) {
                         Text("عن الدكتور", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                         Spacer(Modifier.height(6.dp))
                         Text(dr.bio, color = Ink2, fontSize = 13.sp, lineHeight = 22.sp)
+                        Spacer(Modifier.height(18.dp))
+                    }
+                    // What this doctor offers besides the consultation, with prices and discounts.
+                    dr.services?.takeIf { it.isNotEmpty() }?.let { list ->
+                        Text("الخدمات والأسعار", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Card(
+                            Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        ) {
+                            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                                list.forEachIndexed { i, sv ->
+                                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Text(sv.name, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                        if (sv.discountPercent > 0) {
+                                            Text("${sv.price}", color = Ink2, fontSize = 12.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+                                            Spacer(Modifier.width(6.dp))
+                                            Pill("خصم ${sv.discountPercent}%", MaterialTheme.colorScheme.primaryContainer, Brand)
+                                            Spacer(Modifier.width(6.dp))
+                                        }
+                                        Text("${sv.finalPrice ?: sv.price} ج.م", fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                    }
+                    if (!dr.clinicAddress.isNullOrBlank()) {
+                        Text("العيادة", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Text(dr.clinicName, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                        Text(dr.clinicAddress, color = Ink2, fontSize = 12.5.sp)
+                        dr.clinicPhone?.let { Text("\u200E$it", color = Ink2, fontSize = 12.5.sp) }
                         Spacer(Modifier.height(18.dp))
                     }
                     Text("اختار اليوم والميعاد", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
@@ -190,19 +234,19 @@ fun DoctorScreen(doctorId: Int, onBack: () -> Unit) {
                         }
                     }
                     if (error != null) { Spacer(Modifier.height(10.dp)); Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 12.5.sp) }
-                    Spacer(Modifier.height(110.dp))
+                    Spacer(Modifier.height(24.dp))
                 }
             }
         }
 
         // Fixed booking bar, as in the design: price on the right, button on the left.
         doctor?.let { dr ->
-            Surface(Modifier.align(androidx.compose.ui.Alignment.BottomCenter), color = MaterialTheme.colorScheme.surface, shadowElevation = 14.dp,
+            Surface(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).onSizeChanged { barHeight = with(density) { it.height.toDp() } }, color = MaterialTheme.colorScheme.surface, shadowElevation = 14.dp,
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("الكشف", color = Ink2, fontSize = 11.5.sp)
-                        Text("${dr.fee} ج.م", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                        Text("${dr.payable} ج.م", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
                     }
                     Button(
                         onClick = { picked = selected },
@@ -259,11 +303,12 @@ fun whenAr(startsAt: String): String {
 
 @Composable
 internal fun Scrim(onTap: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, onClick = onTap)) {
+    // imePadding: when the keyboard opens the whole sheet moves up above it, and its content scrolls if it is still too tall.
+    Box(Modifier.fillMaxSize().background(Color(0x99000000)).imePadding().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, onClick = onTap)) {
         Surface(
             Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {},
             color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        ) { Column(Modifier.navigationBarsPadding().padding(22.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, content = content) }
+        ) { Column(Modifier.navigationBarsPadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(22.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, content = content) }
     }
 }
 
@@ -274,14 +319,14 @@ private fun ConfirmSheet(slot: Slot, doctor: Doctor, busy: Boolean, onCancel: ()
         Text("تأكيد الحجز", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            com.sgu.medicare.ui.CircleImage(com.sgu.medicare.ui.doctorPhoto(doctor.name), 52)
+            com.sgu.medicare.ui.DoctorAvatar(doctor.name, 52, 26, doctor.id)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(doctorTitle(doctor.name), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 Text(doctor.specialty, color = Ink2, fontSize = 12.sp)
                 Text(whenAr(slot.startsAt), color = Brand, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
-            Text("${doctor.fee} ج.م", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            Text("${doctor.payable} ج.م", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
         }
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(reason, { reason = it }, label = { Text("سبب الزيارة (اختياري)") }, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth())
@@ -302,9 +347,11 @@ private fun SuccessSheet(startsAt: String, doctor: Doctor?, onClose: () -> Unit)
             Icon(androidx.compose.material.icons.Icons.Filled.CheckCircle, null, tint = Brand, modifier = Modifier.size(48.dp))
         }
         Spacer(Modifier.height(14.dp))
-        Text("تم الحجز بنجاح", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        Text("تم إرسال طلب الحجز", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(4.dp))
         Text(listOfNotNull(doctor?.let { doctorTitle(it.name) }, whenAr(startsAt)).joinToString(" · "), color = Ink2, fontSize = 13.5.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("الحجز في انتظار تأكيد الدكتور أو سكرتارية العيادة. هتشوف حالته في مواعيدي.", color = Ink2, fontSize = 12.5.sp, lineHeight = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.height(18.dp))
         Button(onClick = onClose, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("تمام", fontWeight = FontWeight.ExtraBold) }
     }

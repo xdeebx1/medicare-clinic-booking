@@ -51,6 +51,8 @@ class SessionStore(private val context: Context) {
         context.sessionDataStore.edit { it[Keys.THEME] = mode }
     }
 
+    suspend fun saveName(name: String) { context.sessionDataStore.edit { it[Keys.NAME] = name } }
+
     suspend fun saveServer(url: String) {
         context.sessionDataStore.edit { it[Keys.SERVER] = url }
     }

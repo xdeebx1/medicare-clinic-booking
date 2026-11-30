@@ -59,7 +59,7 @@ try {
   check('health responds', health.status === 200 && health.body.ok === true);
 
   const clinics = await call('GET', '/api/clinics');
-  check('two demo clinics are seeded', clinics.status === 200 && clinics.body.length === 2, JSON.stringify(clinics.body));
+  check('four demo clinics are seeded', clinics.status === 200 && clinics.body.length === 4, JSON.stringify(clinics.body));
 
   const doctors = await call('GET', '/api/clinics/1/doctors');
   check('clinic 1 has doctors', doctors.status === 200 && doctors.body.length >= 2);
@@ -84,7 +84,7 @@ try {
   check('appointments need a token', noAuth.status === 401);
 
   // Pick the next working day that has free slots.
-  const doctorId = doctors.body[0].id;
+  const doctorId = doctors.body.find((d) => d.name === 'سلمى حسن').id; // Dr. Salma, whose login is salma@medicare.test
   let date = null;
   let slots = [];
   for (let i = 1; i <= 10 && slots.length === 0; i++) {
@@ -100,7 +100,7 @@ try {
   const free = slots.find((s) => s.available);
   const booking = await call('POST', '/api/appointments',
     { doctor_id: doctorId, starts_at: free.starts_at, reason: 'Headache' }, login.body.token);
-  check('booking a free slot works', booking.status === 201 && booking.body.status === 'booked', JSON.stringify(booking.body));
+  check('booking a free slot works and waits for confirmation', booking.status === 201 && booking.body.status === 'pending', JSON.stringify(booking.body));
 
   const clash = await call('POST', '/api/appointments',
     { doctor_id: doctorId, starts_at: free.starts_at, reason: 'Same time' }, reg.body.token);
@@ -136,12 +136,14 @@ try {
   // doctor + admin + review flow (the re-booked visit belongs to the second patient, reg)
   let docToken = null;
   let docList = null;
-  for (const email of ['salma', 'karim', 'nour']) {
+  for (const email of ['salma', 'hany', 'nour']) {
     const l = await call('POST', '/api/auth/login', { email: `${email}@medicare.test`, password: '123456' });
     const list = await call('GET', '/api/appointments', null, l.body.token);
     if (list.body.some((a) => a.id === rebook.body.id)) { docToken = l.body.token; docList = list; }
   }
   check('doctor sees the visit with the patient name', docList && docList.body.some((a) => a.id === rebook.body.id && a.patient_name));
+  const confirmed = await call('PATCH', `/api/appointments/${rebook.body.id}/confirm`, null, docToken);
+  check('the doctor confirms the request', confirmed.status === 200 && confirmed.body.status === 'booked');
   const early = await call('POST', `/api/appointments/${rebook.body.id}/review`, { rating: 5 }, reg.body.token);
   check('review is refused before the visit is completed', early.status === 409);
   const patientComplete = await call('PATCH', `/api/appointments/${rebook.body.id}/complete`, null, reg.body.token);
@@ -154,9 +156,9 @@ try {
   check('review works after completion', rev.status === 201);
   const dup = await call('POST', `/api/appointments/${rebook.body.id}/review`, { rating: 4 }, reg.body.token);
   check('a second review of the same visit is refused', dup.status === 409);
-  const adminLogin = await call('POST', '/api/auth/login', { email: 'admin@medicare.test', password: '123456' });
+  const adminLogin = await call('POST', '/api/auth/login', { email: 'dyba8561@gmail.com', password: '123456' });
   const stats = await call('GET', '/api/admin/stats', null, adminLogin.body.token);
-  check('admin sees totals', stats.status === 200 && stats.body.completed >= 1 && stats.body.doctors === 3);
+  check('admin sees totals', stats.status === 200 && stats.body.completed >= 1 && stats.body.doctors === 24);
   const noStats = await call('GET', '/api/admin/stats', null, login.body.token);
   check('patients cannot see admin totals', noStats.status === 403);
 } catch (err) {

@@ -42,7 +42,7 @@ fun RegisterScreen(vm: AuthViewModel, onBack: () -> Unit) {
     var password by remember { mutableStateOf("") }
     val shape = RoundedCornerShape(18.dp)
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().verticalScroll(rememberScrollState())) {
         Box(
             Modifier.fillMaxWidth().height(200.dp)
                 .clip(RoundedCornerShape(bottomStart = 44.dp, bottomEnd = 44.dp))

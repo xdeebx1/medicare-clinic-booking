@@ -46,7 +46,7 @@ private val specs = listOf(
     Spec("أسنان", ToothIcon, "أسنان", Color(0xFF0E7C6B), Color(0xFFE3F2EE)),
     Spec("نسا وتوليد", PregnancyIcon, "نسا", Color(0xFF7A4FD6), Color(0xFFEFE8FB)),
     Spec("قلب", Icons.Outlined.MonitorHeart, "قلب", Color(0xFF0E7C6B), Color(0xFFE3F2EE)),
-    Spec("تحاليل", Icons.Outlined.Science, "تحاليل", Color(0xFF3B6FD4), Color(0xFFE6EEFC)),
+    Spec("عظام", Icons.Outlined.Accessibility, "عظام", Color(0xFF3B6FD4), Color(0xFFE6EEFC)),
     Spec("عيون", Icons.Outlined.Visibility, "عيون", Color(0xFFC77A12), Color(0xFFFDF0DC)),
 )
 
@@ -57,6 +57,8 @@ fun HomeScreen(
     onOpenDoctor: (Int) -> Unit,
 ) {
     val state = home.state
+    // Load (and reload) whenever the server address changes: at start once the saved address is read, and after Save in the server sheet.
+    androidx.compose.runtime.LaunchedEffect(auth.state.serverUrl) { home.refresh() }
     val context = androidx.compose.ui.platform.LocalContext.current
     val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { home.onPermission(it) }
 
@@ -188,7 +190,7 @@ private fun DoctorCard(doctor: Doctor, km: Double? = null, onClick: () -> Unit) 
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp).clickable(onClick = onClick)
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            SquarePhoto(doctorPhoto(doctor.name), 76, 20)
+            DoctorAvatar(doctor.name, 76, 20, doctor.id)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -200,7 +202,8 @@ private fun DoctorCard(doctor: Doctor, km: Double? = null, onClick: () -> Unit) 
                 Text("${doctor.specialty} · ${doctor.clinicName}", color = Ink2, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("${doctor.fee} ج.م", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface)
+                    Pill("${doctor.payable} ج.م", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface)
+                    if (doctor.discountPercent > 0) Pill("خصم ${doctor.discountPercent}%", MaterialTheme.colorScheme.primaryContainer, Brand)
                     if (doctor.rating != null) Pill("★ ${doctor.rating}", MaterialTheme.colorScheme.primaryContainer, Brand)
                     else Pill("جديد", if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Amber.copy(alpha = 0.22f) else AmberBg, Amber)
                     if (km != null) Pill(kmText(km), MaterialTheme.colorScheme.primaryContainer, Brand)
