@@ -1,0 +1,12 @@
+{
+  "name": "medicare-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MediCare REST API - Node 22 + built-in SQLite, zero npm dependencies",
+  "engines": { "node": ">=22.5.0" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/smoke-test.mjs && node tests/security-test.mjs && node tests/attack-test.mjs && node tests/staff-test.mjs && node tests/clinic-test.mjs && node tests/admin-test.mjs && node tests/visits-test.mjs && node tests/cors-test.mjs && node tests/photos-test.mjs && node tests/search-test.mjs"
+  }
+}
