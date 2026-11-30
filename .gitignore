@@ -1,0 +1,20 @@
+# database files are generated at runtime
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# node
+node_modules/
+npm-debug.log*
+
+# android build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+.idea/
+
+# os
+.DS_Store

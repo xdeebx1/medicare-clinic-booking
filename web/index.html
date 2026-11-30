@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediCare | حمّل التطبيق</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--brand:#0e7c6b;--dark:#085f53;--bg:#f5f8f7;--ink:#10231f;--muted:#6b7c77;--line:#dde8e4}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1713;--ink:#e8f3f0;--muted:#8fa7a0;--line:#1f3a33;--card:#10221d}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.hero{background:linear-gradient(180deg,var(--brand),var(--dark));color:#fff;border-radius:0 0 48px 48px;padding:28px 20px 90px;text-align:center}
+.logo{width:76px;height:76px;border-radius:22px;background:rgba(255,255,255,.18);padding:8px;filter:hue-rotate(-45deg) saturate(1.15)}
+h1{font-size:34px;font-weight:800;margin:14px 0 6px}
+.hero p{margin:0 auto;max-width:460px;opacity:.9;font-size:16px;line-height:1.8}
+.wrap{max-width:880px;margin:-62px auto 0;padding:0 16px}
+.card{background:#fff;color:#10231f;border-radius:28px;padding:22px;box-shadow:0 10px 30px rgba(8,95,83,.15);text-align:center}
+@media (prefers-color-scheme:dark){.card{background:var(--card);color:var(--ink)}}
+.btn{display:inline-block;background:var(--brand);color:#fff;text-decoration:none;font-weight:800;font-size:19px;padding:15px 38px;border-radius:18px;box-shadow:0 6px 16px rgba(14,124,107,.35)}
+.btn:hover{background:var(--dark)}
+.meta{color:var(--muted);font-size:13px;margin-top:12px}
+.shots{display:flex;gap:16px;justify-content:center;margin:30px 0;flex-wrap:wrap}
+.shots img{width:210px;border-radius:26px;border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+h2{font-size:20px;margin:28px 0 10px}
+ol{padding-inline-start:22px;line-height:2.1;color:var(--ink)}
+.note{background:rgba(14,124,107,.1);border:1px solid var(--line);border-radius:18px;padding:14px 16px;font-size:14px;line-height:1.9;margin-top:18px}
+footer{text-align:center;color:var(--muted);font-size:12.5px;padding:30px 16px 40px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <img class="logo" src="img/logo.png" alt="MediCare">
+  <h1>MediCare</h1>
+  <p>احجز عند دكتورك في دقيقة. اختار التخصص والميعاد، وتابع مواعيدك من مكان واحد.</p>
+</header>
+<main class="wrap">
+  <section class="card">
+    <a class="btn" href="https://drive.google.com/file/d/17iF1M3Eb3OuxTs3WQORKJM879CPfRu3z/view?usp=sharing" rel="noopener">تحميل التطبيق (APK)</a>
+    <div class="meta">أندرويد 8.0 أو أحدث · نسخة تجريبية v12 · حوالي 18 ميجا</div>
+  </section>
+  <div class="shots">
+    <img src="img/home-light.jpg" alt="الشاشة الرئيسية">
+    <img src="img/doctor-light.jpg" alt="صفحة الدكتور">
+    <img src="img/home-dark.jpg" alt="الوضع الداكن">
+  </div>
+  <section class="card" style="text-align:right">
+    <h2 style="margin-top:0">إزاي تثبّت؟</h2>
+    <ol>
+      <li>اضغط زر التحميل وافتح الملف من Google Drive.</li>
+      <li>لو الموبايل سألك، اسمح بالتثبيت من المتصفح أو من Drive.</li>
+      <li>افتح التطبيق، واضغط أيقونة السيرفر فوق في شاشة الدخول واكتب عنوان السيرفر.</li>
+    </ol>
+    <div class="note">دي نسخة تجريبية مش منزّلة على Google Play، فأندرويد ممكن يطلعلك تحذير عادي قبل التثبيت.</div>
+  </section>
+</main>
+<footer>مشروع CS303 · MediCare</footer>
+</body>
+</html>
